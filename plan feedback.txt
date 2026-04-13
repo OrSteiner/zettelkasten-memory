@@ -1,0 +1,6 @@
+some notes:
+1.  This method should be user centric. meaning - we want to architecture to serve the user by making knowledge easily available for both the user and the agent. all atomic notes should be user approved.
+2.  Let's make the definition of structure and hub notes more crisp. use this source. https://writing.bobdoto.computer/the-difference-between-hub-notes-and-structure-notes-explained/ 
+3. another note about note hierarchy - I think it should be a heterarchy, where the strength of the connections can be rebuilt or viewed in multiple ways. there will be some predefined ways, but the user can and should define new ones as they work more with that.
+4. this concept should be used to build the agent's context on the fly for each topic. no more overcrowd context with skills and memories. fetch relevant zettels on the fly. Therefor let's think about the idea of zettels that are essentially skills for the agent. might be relevant for better usage while traversing the knowledge graph.
+5. lastly, this system is user centric but should appeal to enterprises. by carefully managing the knowledge of each member of the organization, we can aggregate and generate a full blown organizational knowledge base, based on the same principals.

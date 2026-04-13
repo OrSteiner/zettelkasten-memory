@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meridian — Claude remembers. But it's Claude's memory — not yours.</title>
+  <meta name="description" content="Meridian is a desktop workspace for Claude Code users. It gives your work a structured knowledge vault — a backlink graph you design and control, not a folder Claude manages for you." />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f11;
+      --surface: #18181b;
+      --border: #2a2a32;
+      --text: #e8e8f0;
+      --muted: #888899;
+      --accent: #a78bfa;
+      --accent2: #7c3aed;
+      --accent-glow: rgba(167,139,250,0.12);
+      --green: #34d399;
+      --amber: #fbbf24;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      font-size: 16px;
+      min-height: 100vh;
+    }
+
+    /* LAYOUT */
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    /* HERO */
+    .hero {
+      padding: 5rem 0 4rem;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-glow);
+      border: 1px solid rgba(167,139,250,0.25);
+      border-radius: 100px;
+      padding: 0.3rem 0.85rem;
+      margin-bottom: 2rem;
+    }
+    .eyebrow::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 7vw, 3.75rem);
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+      margin-bottom: 1.25rem;
+      color: var(--text);
+    }
+    h1 em {
+      font-style: normal;
+      color: var(--accent);
+    }
+
+    .subhead {
+      font-size: 1.1rem;
+      color: var(--muted);
+      line-height: 1.7;
+      max-width: 480px;
+      margin: 0 auto 2.5rem;
+    }
+    .subhead strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* FORM */
+    .form-wrap {
+      display: flex;
+      gap: 0.5rem;
+      max-width: 420px;
+      margin: 0 auto;
+    }
+    @media (max-width: 480px) {
+      .form-wrap { flex-direction: column; }
+    }
+
+    .form-wrap input[type="email"] {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+      min-width: 0;
+    }
+    .form-wrap input[type="email"]::placeholder { color: var(--muted); }
+    .form-wrap input[type="email"]:focus { border-color: var(--accent); }
+
+    .btn {
+      background: var(--accent2);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 0.75rem 1.4rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .btn:hover { background: #6d28d9; }
+    .btn:active { transform: scale(0.98); }
+
+    .form-note {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.75rem;
+      text-align: center;
+    }
+
+    /* DIVIDER */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 3.5rem 0;
+    }
+
+    /* PROBLEM */
+    .problem {
+      padding: 0 0 0.5rem;
+    }
+    .problem-items {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .problem-item {
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+      font-size: 1.05rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .problem-item .dash {
+      color: var(--border);
+      flex-shrink: 0;
+      margin-top: 0.05em;
+      font-size: 1.1rem;
+    }
+    .problem-item strong { color: var(--text); font-weight: 600; }
+
+    /* WHAT IT IS */
+    .what {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 12px 12px 0;
+      padding: 1.25rem 1.5rem;
+      font-size: 1.05rem;
+      color: var(--text);
+      line-height: 1.7;
+    }
+
+    /* FEATURES */
+    .features {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+    .feature {
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+    }
+    .feature-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--accent-glow);
+      border: 1px solid rgba(167,139,250,0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+    .feature-text h3 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 0.25rem;
+    }
+    .feature-text p {
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* CHECKPOINT MOCK */
+    .checkpoint-mock {
+      background: var(--surface);
+      border: 1px solid rgba(167,139,250,0.3);
+      border-radius: 14px;
+      padding: 1.25rem 1.5rem;
+      margin-top: 1.25rem;
+    }
+    .checkpoint-mock-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.9rem;
+    }
+    .checkpoint-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      padding: 0.55rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.875rem;
+    }
+    .checkpoint-item:last-of-type { border-bottom: none; }
+    .checkpoint-icon { flex-shrink: 0; font-size: 0.85rem; margin-top: 0.1em; }
+    .checkpoint-label { color: var(--muted); }
+    .checkpoint-label code { color: var(--accent); font-family: 'Menlo', 'Consolas', monospace; font-size: 0.82em; }
+    .checkpoint-label strong { color: var(--text); }
+    .checkpoint-actions {
+      display: flex;
+      gap: 0.6rem;
+      margin-top: 0.9rem;
+    }
+    .btn-approve {
+      font-size: 0.8rem; font-weight: 600;
+      background: rgba(167,139,250,0.15);
+      border: 1px solid rgba(167,139,250,0.4);
+      color: var(--accent);
+      border-radius: 6px;
+      padding: 0.35rem 0.85rem;
+      cursor: pointer;
+    }
+    .btn-secondary {
+      font-size: 0.8rem; font-weight: 600;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 0.35rem 0.85rem;
+      cursor: pointer;
+    }
+
+    /* AGENT FOOTNOTE */
+    .footnote {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding: 0.25rem 0;
+    }
+
+    /* BOTTOM CTA */
+    .bottom-cta {
+      text-align: center;
+      padding: 3rem 0 5rem;
+    }
+    .bottom-cta h2 {
+      font-size: 1.6rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 0.75rem;
+      color: var(--text);
+    }
+    .bottom-cta p {
+      color: var(--muted);
+      margin-bottom: 1.75rem;
+      font-size: 0.975rem;
+    }
+
+    /* FOOTER */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 1.5rem;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="eyebrow">For Claude Code users · Early access</div>
+    <h1>Claude remembers.<br>But it's <em>Claude's</em> memory —<br>not yours.</h1>
+    <p class="subhead">
+      Meridian is a <strong>desktop workspace for Claude Code users</strong>.
+      It gives your work a structured knowledge vault — a backlink graph you design and control, not a folder Claude manages for you.
+    </p>
+    <form class="form-wrap" action="https://formspree.io/f/mzdkvelw" method="POST">
+      <input type="email" name="email" placeholder="your@email.com" required />
+      <button type="submit" class="btn">Join the waitlist</button>
+    </form>
+    <p class="form-note">No spam. Just updates when Meridian is ready.</p>
+  </section>
+
+  <hr class="divider" />
+
+  <!-- PROBLEM -->
+  <section class="problem">
+    <div class="problem-items">
+      <div class="problem-item">
+        <span class="dash">—</span>
+        <span>Claude's auto-memory accumulates <strong>what Claude thinks matters</strong> — skewed toward early sessions, hard to audit, harder to restructure.</span>
+      </div>
+      <div class="problem-item">
+        <span class="dash">—</span>
+        <span>Findings, decisions, and context end up <strong>scattered across memory files and CLAUDE.md</strong>. Managing them yourself becomes a burden.</span>
+      </div>
+      <div class="problem-item">
+        <span class="dash">—</span>
+        <span>The knowledge is there somewhere — but <strong>the structure is Claude's, not yours</strong>. There's no graph, no ownership, no compounding.</span>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider" />
+
+  <!-- WHAT IT IS -->
+  <div class="what">
+    Meridian separates concerns: Claude handles execution, Meridian handles the knowledge graph. You decide what gets saved and how it connects — through checkpoints you approve, not defaults you inherit.
+  </div>
+
+  <hr class="divider" />
+
+  <!-- FEATURES -->
+  <section class="features">
+
+    <div class="feature">
+      <div class="feature-icon">🗄️</div>
+      <div class="feature-text">
+        <h3>The Knowledge Vault</h3>
+        <p>Plain markdown, local, Obsidian-compatible. Notes link to each other with <code style="color:var(--accent);font-family:'Menlo',monospace;font-size:0.85em;">[[backlinks]]</code> — the same format Obsidian uses. Before each session, Meridian traverses the graph and injects the relevant context automatically. Knowledge compounds across sessions, and the structure is yours — not a folder Claude accumulated over time.</p>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div class="feature-icon">✦</div>
+      <div class="feature-text">
+        <h3>Knowledge Checkpoints</h3>
+        <p>During sessions, Claude pauses every few messages and surfaces what's worth keeping — suggested notes, backlinks to create, connections to existing knowledge. You approve or skip. Meridian writes the changes. No manual filing.</p>
+        <div class="checkpoint-mock">
+          <div class="checkpoint-mock-title">Knowledge checkpoint</div>
+          <div class="checkpoint-item">
+            <span class="checkpoint-icon" style="color:var(--green);">✓</span>
+            <span class="checkpoint-label">Save session summary → <code>Projects/Q2/session-today.md</code></span>
+          </div>
+          <div class="checkpoint-item">
+            <span class="checkpoint-icon" style="color:var(--green);">✓</span>
+            <span class="checkpoint-label">Link to existing note → <code>[[competitor-pricing]]</code></span>
+          </div>
+          <div class="checkpoint-item">
+            <span class="checkpoint-icon" style="color:var(--amber);">+</span>
+            <span class="checkpoint-label">New note suggested → <strong>Knowledge/pricing-sensitivity</strong></span>
+          </div>
+          <div class="checkpoint-actions">
+            <button class="btn-approve">Approve all</button>
+            <button class="btn-secondary">Review each</button>
+            <button class="btn-secondary">Skip</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div class="feature-icon">📋</div>
+      <div class="feature-text">
+        <h3>Sessions + Projects</h3>
+        <p>No terminal. Claude Code runs in the background; sessions stream into a clean chat interface. Files open as tabs. Projects hold your tasks, sessions, and vault folder in one place.</p>
+      </div>
+    </div>
+
+  </section>
+
+  <hr class="divider" />
+
+  <!-- FOOTNOTE -->
+  <p class="footnote">Phase 1 is Claude Code. Agent-agnostic support is on the roadmap.</p>
+
+  <hr class="divider" />
+
+  <!-- BOTTOM CTA -->
+  <section class="bottom-cta">
+    <h2>Be first to try it.</h2>
+    <p>Meridian is in design. We're talking to early users now — join the waitlist and we'll reach out.</p>
+    <form class="form-wrap" style="justify-content:center;" action="https://formspree.io/f/mzdkvelw" method="POST">
+      <input type="email" name="email" placeholder="your@email.com" required />
+      <button type="submit" class="btn">Join the waitlist</button>
+    </form>
+    <p class="form-note">No spam. Just updates when Meridian is ready.</p>
+  </section>
+
+</div>
+
+<footer>
+  Built for people who think with AI — not people who code it.
+</footer>
+
+</body>
+</html>

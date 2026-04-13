@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zettelkasten Knowledge Graph</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0a0a0f; color: #e0e0e0; font-family: 'Inter', -apple-system, sans-serif; overflow: hidden; }
+
+  #canvas { width: 100vw; height: 100vh; display: block; }
+
+  /* Tooltip */
+  #tooltip {
+    position: fixed; display: none; pointer-events: none;
+    background: #1a1a2e; border: 1px solid #333; border-radius: 8px;
+    padding: 12px 16px; max-width: 360px; font-size: 13px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.6); z-index: 100;
+  }
+  #tooltip .tt-title { font-weight: 600; font-size: 14px; margin-bottom: 6px; color: #fff; }
+  #tooltip .tt-id { font-size: 11px; color: #666; margin-bottom: 4px; }
+  #tooltip .tt-edge { color: #aaa; font-size: 12px; line-height: 1.5; }
+  #tooltip .tt-type {
+    display: inline-block; font-size: 10px; padding: 2px 6px;
+    border-radius: 4px; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+
+  /* Legend */
+  #legend {
+    position: fixed; bottom: 20px; left: 20px; background: #1a1a2e;
+    border: 1px solid #333; border-radius: 8px; padding: 16px; font-size: 12px;
+    z-index: 50;
+  }
+  #legend h3 { font-size: 13px; margin-bottom: 10px; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+  .legend-section { margin-bottom: 12px; }
+  .legend-section:last-child { margin-bottom: 0; }
+  .legend-item { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-line { width: 20px; height: 2px; flex-shrink: 0; }
+
+  /* Detail panel */
+  #detail-panel {
+    position: fixed; top: 20px; right: 20px; width: 360px;
+    background: #12121f; border: 1px solid #333; border-radius: 10px;
+    padding: 0; font-size: 13px; z-index: 60; display: none;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.7); max-height: calc(100vh - 40px);
+    overflow-y: auto;
+  }
+  #detail-panel::-webkit-scrollbar { width: 4px; }
+  #detail-panel::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+  #detail-panel .dp-header {
+    padding: 16px 20px 12px; border-bottom: 1px solid #222;
+    position: sticky; top: 0; background: #12121f; z-index: 1;
+  }
+  #detail-panel .dp-close {
+    float: right; cursor: pointer; color: #666; font-size: 18px;
+    line-height: 1; padding: 0 4px; border: none; background: none;
+  }
+  #detail-panel .dp-close:hover { color: #fff; }
+  #detail-panel .dp-title { font-size: 16px; font-weight: 600; color: #fff; margin-bottom: 6px; line-height: 1.3; }
+  #detail-panel .dp-id { font-size: 11px; color: #555; font-family: monospace; }
+  #detail-panel .dp-badge {
+    display: inline-block; font-size: 10px; padding: 3px 8px;
+    border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;
+    margin-top: 8px;
+  }
+  #detail-panel .dp-body { padding: 16px 20px; }
+  #detail-panel .dp-section-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+    color: #555; margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid #1a1a2e;
+  }
+  #detail-panel .dp-section-title:first-child { margin-top: 0; border-top: none; padding-top: 0; }
+  #detail-panel .dp-connection {
+    padding: 8px 0; border-bottom: 1px solid #1a1a2e;
+  }
+  #detail-panel .dp-connection:last-child { border-bottom: none; }
+  #detail-panel .dp-conn-type {
+    font-size: 10px; padding: 2px 6px; border-radius: 3px;
+    text-transform: uppercase; letter-spacing: 0.3px; margin-right: 6px;
+  }
+  #detail-panel .dp-conn-dir { color: #555; margin: 0 4px; }
+  #detail-panel .dp-conn-title {
+    color: #ccc; cursor: pointer; font-size: 12px;
+  }
+  #detail-panel .dp-conn-title:hover { color: #fff; text-decoration: underline; }
+  #detail-panel .dp-conn-context {
+    color: #777; font-size: 11px; margin-top: 4px; padding-left: 12px;
+    border-left: 2px solid #222; line-height: 1.4;
+  }
+
+  /* Controls */
+  #controls {
+    position: fixed; top: 20px; right: 390px; display: flex; gap: 8px; z-index: 50;
+    transition: right 0.2s;
+  }
+  #controls.panel-closed { right: 20px; }
+  #controls button {
+    background: #1a1a2e; border: 1px solid #333; color: #e0e0e0;
+    padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 12px;
+  }
+  #controls button:hover { background: #2a2a3e; }
+
+  /* Title */
+  #title {
+    position: fixed; top: 20px; left: 20px; z-index: 50;
+  }
+  #title h1 { font-size: 18px; font-weight: 600; color: #fff; }
+  #title p { font-size: 12px; color: #666; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div id="title">
+  <h1>Zettelkasten Knowledge Graph</h1>
+  <p id="stats"></p>
+</div>
+
+<div id="controls" class="panel-closed">
+  <button onclick="resetZoom()">Reset View</button>
+  <button onclick="toggleLabels()">Toggle Labels</button>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<div id="tooltip">
+  <div class="tt-id"></div>
+  <div class="tt-title"></div>
+  <div class="tt-type"></div>
+  <div class="tt-edge"></div>
+</div>
+
+<div id="legend">
+  <h3>Edge Types</h3>
+  <div class="legend-section">
+    <div class="legend-item"><div class="legend-line" style="background:#4fc3f7"></div> conceptual</div>
+    <div class="legend-item"><div class="legend-line" style="background:#81c784"></div> sequential</div>
+    <div class="legend-item"><div class="legend-line" style="background:#e57373"></div> contradicts</div>
+    <div class="legend-item"><div class="legend-line" style="background:#fff176"></div> supports</div>
+    <div class="legend-item"><div class="legend-line" style="background:#ce93d8"></div> enables</div>
+    <div class="legend-item"><div class="legend-line" style="background:#ffb74d"></div> instance_of</div>
+  </div>
+  <div class="legend-section">
+    <h3 style="font-size:11px;margin-bottom:6px;color:#666">Nodes</h3>
+    <div class="legend-item"><div class="legend-dot" style="border:2px solid #fff;background:transparent;width:12px;height:12px;transform:rotate(45deg);border-radius:0"></div> index entry point</div>
+  </div>
+</div>
+
+<script>
+// --- Data ---
+const graphData = {
+  "nodes": {
+    "20260408180100": {"type": "content", "title": "Graphiti \u2014 open-source real-time context graphs for AI agents"},
+    "20260408180300": {"type": "content", "title": "Temporal validity \u2014 tracking when knowledge was true"},
+    "20260408180400": {"type": "content", "title": "MCP server is the next integration path for zettelkasten"},
+    "20260409100100": {"type": "content", "title": "Context loss and output fragmentation in sustained AI work"},
+    "20260409100200": {"type": "content", "title": "Confluence + MCP as AI knowledge store \u2014 failed attempt"},
+    "20260409100300": {"type": "content", "title": "Git as knowledge store for AI work \u2014 failed attempt"},
+    "20260409100400": {"type": "content", "title": "Ad-hoc AI analysis with no persistence \u2014 failed attempt"},
+    "20260409100500": {"type": "content", "title": "Meridian \u2014 what it is"},
+    "20260409110100": {"type": "content", "title": "Graphiti\u2019s 6-step LLM pipeline for graph construction"},
+    "20260409110200": {"type": "content", "title": "Graphiti\u2019s cost profile \u2014 5-15 LLM calls per episode"},
+    "20260409110300": {"type": "content", "title": "Cost multiplier problem in automated knowledge graph construction"},
+    "20260409110400": {"type": "content", "title": "Automation vs curation tradeoff in knowledge graph construction"},
+    "20260409120100": {"type": "content", "title": "Meridian\u2019s growth engine is PLG, modeled after monday.com"},
+    "20260409120200": {"type": "content", "title": "Local-first install removes enterprise friction"},
+    "20260409120300": {"type": "content", "title": "The shareable artifact is the unsolved growth mechanism"},
+    "20260409120400": {"type": "content", "title": "PLG without virality is just a free tier"}
+  },
+  "edges": [
+    {"source":"20260408180300","target":"20260408180100","context":"Inspired by Graphiti\u2019s temporal intelligence","type":"sequential","strength":1.0},
+    {"source":"20260408180400","target":"20260408180100","context":"Graphiti validates MCP as the right cross-tool integration approach","type":"enables","strength":1.0},
+    {"source":"20260408180400","target":"20260408180300","context":"MCP integration would enable richer temporal features","type":"enables","strength":0.6},
+    {"source":"20260408180100","target":"20260408180300","context":"Graphiti\u2019s auto-invalidation motivates the temporal validity design problem","type":"supports","strength":1.0},
+    {"source":"20260408180100","target":"20260408180400","context":"Graphiti shipping MCP server is evidence MCP is the right integration layer","type":"supports","strength":1.0},
+    {"source":"20260409100100","target":"20260409100200","context":"Confluence + MCP is one instance of this failure pattern","type":"instance_of","strength":1.0},
+    {"source":"20260409100100","target":"20260409100300","context":"Git as knowledge store is one instance of this failure pattern","type":"instance_of","strength":1.0},
+    {"source":"20260409100100","target":"20260409100400","context":"Ad-hoc analysis is one instance of this failure pattern","type":"instance_of","strength":1.0},
+    {"source":"20260409100200","target":"20260409100100","context":"Instance of the broader context loss problem","type":"instance_of","strength":1.0},
+    {"source":"20260409100300","target":"20260409100100","context":"Instance of the broader context loss problem","type":"instance_of","strength":1.0},
+    {"source":"20260409100400","target":"20260409100100","context":"Instance of the broader context loss problem","type":"instance_of","strength":1.0},
+    {"source":"20260409100500","target":"20260409100100","context":"Meridian exists as a direct response to this failure pattern","type":"supports","strength":1.0},
+    {"source":"20260409100500","target":"20260408180100","context":"Both solve agent memory \u2014 Graphiti at infra level, Meridian at product level","type":"conceptual","strength":0.6},
+    {"source":"20260408180100","target":"20260409100500","context":"Meridian is a product-level instance of the same problem Graphiti addresses","type":"conceptual","strength":0.6},
+    {"source":"20260409110100","target":"20260408180100","context":"Detailed implementation behind Graphiti\u2019s core mechanism","type":"sequential","strength":1.0},
+    {"source":"20260409110100","target":"20260408180300","context":"Steps 2 and 4 are where temporal validity happens","type":"enables","strength":1.0},
+    {"source":"20260409110100","target":"20260409100200","context":"Confluence failed from manual upkeep; this pipeline is fully automated","type":"contradicts","strength":0.6},
+    {"source":"20260409110100","target":"20260409100100","context":"One concrete mechanism for solving the context loss problem","type":"conceptual","strength":0.6},
+    {"source":"20260409110200","target":"20260409110100","context":"Cost is a direct consequence of the pipeline","type":"sequential","strength":1.0},
+    {"source":"20260409110200","target":"20260408180100","context":"Concrete cost reality behind the product","type":"conceptual","strength":0.6},
+    {"source":"20260409110300","target":"20260409110200","context":"Graphiti reveals this general cost multiplier principle","type":"instance_of","strength":1.0},
+    {"source":"20260409110300","target":"20260409100100","context":"Automated graphs have an inherent cost floor","type":"conceptual","strength":0.6},
+    {"source":"20260409110300","target":"20260408180400","context":"MCP server could amortize cost by caching graph state","type":"conceptual","strength":0.3},
+    {"source":"20260409110400","target":"20260409110300","context":"Cost multiplier motivates the hybrid approach","type":"supports","strength":1.0},
+    {"source":"20260409110400","target":"20260409110100","context":"Pipeline is the concrete mechanism on the automation side","type":"instance_of","strength":1.0},
+    {"source":"20260409110400","target":"20260409100100","context":"Both approaches solve the same root problem","type":"conceptual","strength":0.6},
+    {"source":"20260409110400","target":"20260408180300","context":"Auto-invalidation vs manual retirement is an instance of this tradeoff","type":"instance_of","strength":0.6},
+    {"source":"20260409120100","target":"20260409100500","context":"PLG is the chosen go-to-market engine","type":"conceptual","strength":1.0},
+    {"source":"20260409120100","target":"20260409100100","context":"PLG works because context loss pain is felt individually","type":"enables","strength":0.6},
+    {"source":"20260409120200","target":"20260409120100","context":"Frictionless install is table stakes for PLG","type":"supports","strength":1.0},
+    {"source":"20260409120200","target":"20260408180400","context":"MCP is the evolution toward even less friction","type":"sequential","strength":0.6},
+    {"source":"20260409120200","target":"20260409100200","context":"Confluence was too heavy; local-first is the opposite","type":"contradicts","strength":0.6},
+    {"source":"20260409120300","target":"20260409120100","context":"Missing piece of the PLG flywheel","type":"sequential","strength":1.0},
+    {"source":"20260409120300","target":"20260409120200","context":"Install is solved, making this the next bottleneck","type":"sequential","strength":1.0},
+    {"source":"20260409120300","target":"20260409100100","context":"Shareable artifact IS the proof context loss is solved","type":"conceptual","strength":0.6},
+    {"source":"20260409120400","target":"20260409120100","context":"Meridian\u2019s PLG bet depends on solving virality","type":"conceptual","strength":1.0},
+    {"source":"20260409120400","target":"20260409120300","context":"Shareable artifact is a specific instance of this virality requirement","type":"instance_of","strength":1.0}
+  ]
+};
+
+// --- Index entry points ---
+const indexData = {
+  "agent-memory": "20260408180100",
+  "problem-space": "20260409100100",
+  "design-tradeoffs": "20260409110400",
+  "growth": "20260409120100"
+};
+const indexNodes = new Set(Object.values(indexData));
+const indexLabels = {};
+for (const [key, id] of Object.entries(indexData)) indexLabels[id] = key;
+
+// --- Color schemes ---
+const edgeColors = {
+  conceptual: '#4fc3f7', sequential: '#81c784', contradicts: '#e57373',
+  supports: '#fff176', enables: '#ce93d8', instance_of: '#ffb74d'
+};
+
+// Assign cluster colors based on connectivity
+function assignNodeColors(nodes, edges) {
+  const colors = {};
+  // Tag-based coloring by inspecting titles
+  for (const [id, node] of Object.entries(nodes)) {
+    const t = node.title.toLowerCase();
+    if (t.includes('graphiti') || t.includes('pipeline') || t.includes('cost')) {
+      colors[id] = '#4fc3f7'; // blue — Graphiti/technical
+    } else if (t.includes('meridian') || t.includes('plg') || t.includes('viral') || t.includes('install') || t.includes('artifact') || t.includes('growth')) {
+      colors[id] = '#81c784'; // green — business/growth
+    } else if (t.includes('failed') || t.includes('ad-hoc')) {
+      colors[id] = '#e57373'; // red — failed approaches
+    } else if (t.includes('context loss')) {
+      colors[id] = '#fff176'; // yellow — central problem
+    } else if (t.includes('temporal') || t.includes('mcp')) {
+      colors[id] = '#ce93d8'; // purple — architecture decisions
+    } else if (t.includes('tradeoff') || t.includes('automation')) {
+      colors[id] = '#ffb74d'; // orange — tradeoffs
+    } else {
+      colors[id] = '#aaa';
+    }
+  }
+  return colors;
+}
+
+// --- Physics simulation ---
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Build simulation nodes
+const nodeIds = Object.keys(graphData.nodes);
+const simNodes = nodeIds.map((id, i) => {
+  const angle = (i / nodeIds.length) * Math.PI * 2;
+  const r = 200 + Math.random() * 100;
+  return {
+    id,
+    title: graphData.nodes[id].title,
+    x: W / 2 + Math.cos(angle) * r,
+    y: H / 2 + Math.sin(angle) * r,
+    vx: 0, vy: 0,
+    edges: 0
+  };
+});
+
+// Count edges per node for sizing
+graphData.edges.forEach(e => {
+  const s = simNodes.find(n => n.id === e.source);
+  const t = simNodes.find(n => n.id === e.target);
+  if (s) s.edges++;
+  if (t) t.edges++;
+});
+
+const nodeMap = {};
+simNodes.forEach(n => nodeMap[n.id] = n);
+const nodeColors = assignNodeColors(graphData.nodes, graphData.edges);
+
+// --- Simulation parameters ---
+const SIM = {
+  repulsion: 8000,
+  attraction: 0.005,
+  idealLength: 180,
+  damping: 0.85,
+  centerPull: 0.002
+};
+
+function simulate() {
+  // Repulsion (all pairs)
+  for (let i = 0; i < simNodes.length; i++) {
+    for (let j = i + 1; j < simNodes.length; j++) {
+      const a = simNodes[i], b = simNodes[j];
+      let dx = a.x - b.x, dy = a.y - b.y;
+      let dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      let force = SIM.repulsion / (dist * dist);
+      let fx = (dx / dist) * force, fy = (dy / dist) * force;
+      a.vx += fx; a.vy += fy;
+      b.vx -= fx; b.vy -= fy;
+    }
+  }
+
+  // Attraction (edges)
+  graphData.edges.forEach(e => {
+    const a = nodeMap[e.source], b = nodeMap[e.target];
+    if (!a || !b) return;
+    let dx = b.x - a.x, dy = b.y - a.y;
+    let dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    let force = (dist - SIM.idealLength) * SIM.attraction * (e.strength || 0.6);
+    let fx = (dx / dist) * force, fy = (dy / dist) * force;
+    a.vx += fx; a.vy += fy;
+    b.vx -= fx; b.vy -= fy;
+  });
+
+  // Center gravity
+  simNodes.forEach(n => {
+    n.vx += (W / 2 - n.x) * SIM.centerPull;
+    n.vy += (H / 2 - n.y) * SIM.centerPull;
+  });
+
+  // Integrate
+  simNodes.forEach(n => {
+    if (n === dragNode) return;
+    n.vx *= SIM.damping;
+    n.vy *= SIM.damping;
+    n.x += n.vx;
+    n.y += n.vy;
+  });
+}
+
+// --- Rendering ---
+let zoom = 1, panX = 0, panY = 0;
+let showLabels = true;
+
+function screenToWorld(sx, sy) {
+  return { x: (sx - panX) / zoom, y: (sy - panY) / zoom };
+}
+
+function worldToScreen(wx, wy) {
+  return { x: wx * zoom + panX, y: wy * zoom + panY };
+}
+
+function drawArrow(ctx, x1, y1, x2, y2, color, strength) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  if (dist < 1) return;
+
+  const nodeRadius = 8;
+  const arrowLen = 10;
+
+  // Shorten line to not overlap nodes
+  const ratio1 = nodeRadius / dist;
+  const ratio2 = (dist - nodeRadius - arrowLen) / dist;
+  const sx = x1 + dx * ratio1, sy = y1 + dy * ratio1;
+  const ex = x1 + dx * ratio2, ey = y1 + dy * ratio2;
+
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.lineTo(ex, ey);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(0.5, strength * 2);
+  ctx.globalAlpha = 0.3 + strength * 0.4;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // Arrowhead
+  const angle = Math.atan2(dy, dx);
+  const ax = x1 + dx * ((dist - nodeRadius) / dist);
+  const ay = y1 + dy * ((dist - nodeRadius) / dist);
+  ctx.beginPath();
+  ctx.moveTo(ax, ay);
+  ctx.lineTo(ax - arrowLen * Math.cos(angle - 0.3), ay - arrowLen * Math.sin(angle - 0.3));
+  ctx.lineTo(ax - arrowLen * Math.cos(angle + 0.3), ay - arrowLen * Math.sin(angle + 0.3));
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.5 + strength * 0.3;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(panX, panY);
+  ctx.scale(zoom, zoom);
+
+  // Precompute selection state
+  let selNeighbors = null, selEdges = null;
+  if (selectedNode) {
+    const conn = getConnectedSet(selectedNode.id);
+    selNeighbors = conn.neighbors;
+    selEdges = conn.connEdges;
+  }
+
+  // Draw edges
+  graphData.edges.forEach(e => {
+    const a = nodeMap[e.source], b = nodeMap[e.target];
+    if (!a || !b) return;
+    const color = edgeColors[e.type] || '#555';
+
+    if (selectedNode) {
+      const isConnected = selEdges && selEdges.includes(e);
+      if (isConnected) {
+        // Highlighted edge — thicker, full alpha
+        drawArrow(ctx, a.x, a.y, b.x, b.y, color, 1.0);
+      } else {
+        // Dimmed edge
+        ctx.globalAlpha = 0.06;
+        drawArrow(ctx, a.x, a.y, b.x, b.y, '#555', 0.3);
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      drawArrow(ctx, a.x, a.y, b.x, b.y, color, e.strength || 0.6);
+    }
+  });
+
+  // Draw nodes
+  simNodes.forEach(n => {
+    const r = 6 + Math.min(n.edges * 1.5, 12);
+    const color = nodeColors[n.id] || '#aaa';
+    const isIndex = indexNodes.has(n.id);
+
+    const isSelected = selectedNode && n.id === selectedNode.id;
+    const isNeighbor = selectedNode && selNeighbors && selNeighbors.has(n.id);
+    const isDimmed = selectedNode && !isSelected && !isNeighbor;
+
+    // Index node: outer diamond ring
+    if (isIndex && !isDimmed) {
+      const d = r + 10;
+      ctx.beginPath();
+      ctx.moveTo(n.x, n.y - d);
+      ctx.lineTo(n.x + d, n.y);
+      ctx.lineTo(n.x, n.y + d);
+      ctx.lineTo(n.x - d, n.y);
+      ctx.closePath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.6;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Glow — index nodes get a larger, brighter glow
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, r + (isIndex ? 8 : 4), 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = isDimmed ? 0.03 : (isIndex ? 0.25 : (isSelected ? 0.35 : 0.15));
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // Node
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = isDimmed ? 0.1 : 1;
+    ctx.fill();
+    ctx.strokeStyle = isSelected ? '#fff' : (isDimmed ? '#333' : '#fff');
+    ctx.lineWidth = isSelected ? 3 : (isIndex ? 2 : (n === hoverNode ? 2 : 0.5));
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Index badge — small label above node
+    if (isIndex && showLabels && zoom > 0.3 && !isDimmed) {
+      const badgeText = indexLabels[n.id];
+      ctx.font = `bold ${Math.max(8, 9 / Math.max(zoom, 0.5))}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      const tw = ctx.measureText(badgeText).width + 8;
+      const bh = 14 / Math.max(zoom, 0.5);
+      const by = n.y - r - 12;
+      // Badge background
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.25;
+      ctx.beginPath();
+      ctx.roundRect(n.x - tw / 2, by - bh / 2, tw, bh, 3);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      // Badge text
+      ctx.fillStyle = '#fff';
+      ctx.fillText(badgeText, n.x, by + 3);
+    }
+
+    // Label
+    if (showLabels && zoom > 0.4) {
+      ctx.font = `${Math.max(10, 11 / Math.max(zoom, 0.5))}px Inter, sans-serif`;
+      ctx.fillStyle = isDimmed ? '#333' : (isSelected ? '#fff' : '#ccc');
+      ctx.textAlign = 'center';
+
+      let label = n.title;
+      if (label.length > 40) label = label.substring(0, 37) + '...';
+
+      ctx.fillText(label, n.x, n.y + r + 14);
+    }
+  });
+
+  ctx.restore();
+}
+
+// --- Detail Panel (injected into DOM) ---
+const panelHTML = `
+<div id="detail-panel">
+  <div class="dp-header">
+    <button class="dp-close" onclick="deselectNode()">&times;</button>
+    <div class="dp-title"></div>
+    <div class="dp-id"></div>
+    <div class="dp-badge"></div>
+  </div>
+  <div class="dp-body"></div>
+</div>`;
+document.body.insertAdjacentHTML('beforeend', panelHTML);
+
+// --- Interaction ---
+let dragNode = null, hoverNode = null, selectedNode = null;
+let isDragging = false, isPanning = false;
+let lastMouse = { x: 0, y: 0 };
+let mouseDownPos = { x: 0, y: 0 };
+
+function findNode(mx, my) {
+  const world = screenToWorld(mx, my);
+  for (const n of simNodes) {
+    const r = 6 + Math.min(n.edges * 1.5, 12);
+    const dx = world.x - n.x, dy = world.y - n.y;
+    if (dx * dx + dy * dy < (r + 5) * (r + 5)) return n;
+  }
+  return null;
+}
+
+canvas.addEventListener('mousedown', e => {
+  lastMouse = { x: e.clientX, y: e.clientY };
+  mouseDownPos = { x: e.clientX, y: e.clientY };
+  const node = findNode(e.clientX, e.clientY);
+  if (node) {
+    dragNode = node;
+    isDragging = true;
+  } else {
+    isPanning = true;
+  }
+});
+
+canvas.addEventListener('mousemove', e => {
+  if (isDragging && dragNode) {
+    const world = screenToWorld(e.clientX, e.clientY);
+    dragNode.x = world.x;
+    dragNode.y = world.y;
+    dragNode.vx = 0;
+    dragNode.vy = 0;
+  } else if (isPanning) {
+    panX += e.clientX - lastMouse.x;
+    panY += e.clientY - lastMouse.y;
+  }
+  lastMouse = { x: e.clientX, y: e.clientY };
+
+  // Hover detection
+  const node = findNode(e.clientX, e.clientY);
+  hoverNode = node;
+  const tooltip = document.getElementById('tooltip');
+
+  if (node) {
+    canvas.style.cursor = 'pointer';
+
+    // Find edges for this node
+    const connections = graphData.edges.filter(e => e.source === node.id || e.target === node.id);
+    let edgeHtml = connections.slice(0, 5).map(e => {
+      const otherId = e.source === node.id ? e.target : e.source;
+      const other = graphData.nodes[otherId];
+      const dir = e.source === node.id ? '\u2192' : '\u2190';
+      const color = edgeColors[e.type] || '#888';
+      return `<span style="color:${color}">${e.type}</span> ${dir} ${other ? other.title.substring(0, 50) : otherId}`;
+    }).join('<br>');
+    if (connections.length > 5) edgeHtml += `<br><span style="color:#666">+${connections.length - 5} more</span>`;
+
+    tooltip.querySelector('.tt-id').textContent = node.id;
+    tooltip.querySelector('.tt-title').textContent = node.title;
+    tooltip.querySelector('.tt-type').textContent = `${connections.length} connections`;
+    tooltip.querySelector('.tt-type').style.background = nodeColors[node.id] + '33';
+    tooltip.querySelector('.tt-type').style.color = nodeColors[node.id];
+    tooltip.querySelector('.tt-edge').innerHTML = edgeHtml;
+
+    tooltip.style.display = 'block';
+    tooltip.style.left = Math.min(e.clientX + 16, W - 380) + 'px';
+    tooltip.style.top = Math.min(e.clientY + 16, H - 300) + 'px';
+  } else {
+    canvas.style.cursor = isPanning ? 'grabbing' : 'default';
+    tooltip.style.display = 'none';
+  }
+});
+
+canvas.addEventListener('mouseup', e => {
+  const dx = e.clientX - mouseDownPos.x, dy = e.clientY - mouseDownPos.y;
+  const wasClick = Math.sqrt(dx * dx + dy * dy) < 5;
+
+  if (wasClick) {
+    const node = findNode(e.clientX, e.clientY);
+    if (node) {
+      selectNode(node);
+    } else {
+      deselectNode();
+    }
+  }
+
+  dragNode = null;
+  isDragging = false;
+  isPanning = false;
+});
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const scale = e.deltaY > 0 ? 0.92 : 1.08;
+  const mx = e.clientX, my = e.clientY;
+  panX = mx - (mx - panX) * scale;
+  panY = my - (my - panY) * scale;
+  zoom *= scale;
+  zoom = Math.max(0.15, Math.min(zoom, 5));
+}, { passive: false });
+
+// --- Selection logic ---
+function getConnectedSet(nodeId) {
+  const neighbors = new Set();
+  const connEdges = [];
+  graphData.edges.forEach(e => {
+    if (e.source === nodeId) { neighbors.add(e.target); connEdges.push(e); }
+    if (e.target === nodeId) { neighbors.add(e.source); connEdges.push(e); }
+  });
+  return { neighbors, connEdges };
+}
+
+function selectNode(node) {
+  selectedNode = node;
+  const panel = document.getElementById('detail-panel');
+  const { neighbors, connEdges } = getConnectedSet(node.id);
+
+  // Header
+  panel.querySelector('.dp-title').textContent = node.title;
+  panel.querySelector('.dp-id').textContent = node.id;
+  const badge = panel.querySelector('.dp-badge');
+  const isIdx = indexNodes.has(node.id);
+  badge.textContent = isIdx ? `⬥ ${indexLabels[node.id]} · ${connEdges.length} connections` : `${connEdges.length} connections`;
+  badge.style.background = (nodeColors[node.id] || '#aaa') + '33';
+  badge.style.color = nodeColors[node.id] || '#aaa';
+
+  // Body — connection list
+  let html = '<div class="dp-section-title">Connections</div>';
+  connEdges.forEach(e => {
+    const isSource = e.source === node.id;
+    const otherId = isSource ? e.target : e.source;
+    const other = graphData.nodes[otherId];
+    const dir = isSource ? '→' : '←';
+    const color = edgeColors[e.type] || '#888';
+    html += `<div class="dp-connection">
+      <span class="dp-conn-type" style="background:${color}22;color:${color}">${e.type}</span>
+      <span class="dp-conn-dir">${dir}</span>
+      <span class="dp-conn-title" onclick="navigateToNode('${otherId}')">${other ? other.title : otherId}</span>
+      <div class="dp-conn-context">${e.context || ''}</div>
+    </div>`;
+  });
+  panel.querySelector('.dp-body').innerHTML = html;
+
+  panel.style.display = 'block';
+  document.getElementById('controls').classList.remove('panel-closed');
+}
+
+function deselectNode() {
+  selectedNode = null;
+  document.getElementById('detail-panel').style.display = 'none';
+  document.getElementById('controls').classList.add('panel-closed');
+}
+
+function navigateToNode(id) {
+  const node = simNodes.find(n => n.id === id);
+  if (node) selectNode(node);
+}
+
+function resetZoom() {
+  zoom = 1; panX = 0; panY = 0;
+}
+
+function toggleLabels() {
+  showLabels = !showLabels;
+}
+
+// Stats
+document.getElementById('stats').textContent =
+  `${nodeIds.length} zettels \u00b7 ${graphData.edges.length} connections`;
+
+// --- Main loop ---
+let frame = 0;
+function loop() {
+  // Run physics less after settling
+  if (frame < 300 || dragNode) simulate();
+  else if (frame % 3 === 0) simulate();
+  draw();
+  frame++;
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
