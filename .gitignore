@@ -19,3 +19,7 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+
+# Trellis prototype runtime
+.trellis/
+enterprise-knowledge-sharing/prototype/.trellis/
